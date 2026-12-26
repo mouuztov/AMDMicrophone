@@ -36,6 +36,7 @@ class AMDMicrophoneEngine : public IOAudioEngine {
 
     AMDMicrophoneDevice* audioDevice;
     UInt32 volume = MAX_VOLUME;
+    bool muted = false;
     UInt32 startupFadeFrame = STARTUP_FADE_FRAMES;
     float expanderEnvelope = 0.0f;
     float expanderGain = 1.0f;
@@ -46,6 +47,9 @@ class AMDMicrophoneEngine : public IOAudioEngine {
     );
     static IOReturn gainChangeHandler(
         IOService* target, IOAudioControl* gainControl, SInt32 oldValue, SInt32 newValue
+    );
+    static IOReturn muteChangeHandler(
+        IOService* target, IOAudioControl* muteControl, SInt32 oldValue, SInt32 newValue
     );
 
 public:

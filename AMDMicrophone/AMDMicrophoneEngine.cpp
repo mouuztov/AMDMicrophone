@@ -42,6 +42,20 @@ bool AMDMicrophoneEngine::createControls()
     addDefaultAudioControl(control);
     control->release();
 
+    control = IOAudioToggleControl::createMuteControl(
+        muted,
+        kIOAudioControlChannelIDAll,
+        kIOAudioControlChannelNameAll,
+        1,
+        kIOAudioControlUsageInput
+    );
+    if (!control)
+        goto Done;
+
+    control->setValueChangeHandler((IOAudioControl::IntValueChangeHandler)muteChangeHandler, this);
+    addDefaultAudioControl(control);
+    control->release();
+
     result = true;
 
 Done:
@@ -93,6 +107,20 @@ IOReturn AMDMicrophoneEngine::gainChangeHandler(
         return kIOReturnBadArgument;
 
     that->volume = newValue;
+
+    return kIOReturnSuccess;
+}
+
+IOReturn AMDMicrophoneEngine::muteChangeHandler(
+    IOService* target, IOAudioControl* muteControl, SInt32 oldValue, SInt32 newValue
+)
+{
+    AMDMicrophoneEngine* that = (AMDMicrophoneEngine*)target;
+
+    if (!that)
+        return kIOReturnBadArgument;
+
+    that->muted = (newValue != 0);
 
     return kIOReturnSuccess;
 }
@@ -156,6 +184,11 @@ IOReturn AMDMicrophoneEngine::convertInputSamples(
     const IOAudioStreamFormat* streamFormat, IOAudioStream* audioStream
 )
 {
+    if (muted) {
+        bzero(destBuf, numSampleFrames * streamFormat->fNumChannels * sizeof(float));
+        return kIOReturnSuccess;
+    }
+
     float* floatDestBuf;
     SInt32* inputBuf32;
     UInt32 firstSample = firstSampleFrame * streamFormat->fNumChannels;

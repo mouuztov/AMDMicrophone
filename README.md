@@ -65,3 +65,7 @@ Yes. This kext is a separate driver for microphones. You still need AppleALC for
 #### After installing the kext, Microphone appears in the settings but no sound
 Refer [this](#check-if-your-laptop-is-equipped-with-an-acp-based-microphone) to make sure your device is supported.
 If your laptop uses High Definition Audio, microphone should work since [AppleALC v1.8.8](https://github.com/acidanthera/AppleALC/releases/tag/1.8.8).
+
+## Revisions in This Fork
+- Added native CoreAudio input mute control (`IOAudioToggleControl::createMuteControl`) and `muteChangeHandler` in `AMDMicrophoneEngine` (outputs zeroed silence when muted). Fixes hardware mic-mute hotkey toggle (*"Microphone toggle failed"* in `ReYogaSMC` / ThinkPad `F4`).
+- Added standalone `build.py` (builds with Apple Command Line Tools + `MacKernelSDK`, no full Xcode required) and `Prebuilt/AMDMicrophone.kext`.
