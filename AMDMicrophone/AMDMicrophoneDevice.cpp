@@ -286,8 +286,11 @@ void AMDMicrophoneDevice::interruptHandler()
     if (val & BIT(ACP_PDM_DMA_STAT)) {
         writel(BIT(ACP_PDM_DMA_STAT), ACP_EXTERNAL_INTR_STAT);
         byteCount = getRelativeByteCount();
-        if (byteCount % BUFFER_SIZE == 0)
+        UInt64 wrapCount = byteCount / BUFFER_SIZE;
+        if (wrapCount > lastPeriodCount) {
+            lastPeriodCount = wrapCount;
             audioEngine->takeTimeStamp();
+        }
     }
 }
 

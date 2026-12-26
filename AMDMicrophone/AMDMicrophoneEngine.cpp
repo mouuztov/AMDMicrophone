@@ -184,64 +184,44 @@ IOReturn AMDMicrophoneEngine::convertInputSamples(
     const IOAudioStreamFormat* streamFormat, IOAudioStream* audioStream
 )
 {
+    UInt32 numChannels = streamFormat->fNumChannels;
+    float* floatDestBuf = (float*)destBuf;
+    const SInt32* inputBuf32 = &(((const SInt32*)sampleBuf)[firstSampleFrame * numChannels]);
+    float gain = ((float)volume / (float)MAX_VOLUME) * INPUT_SOFTWARE_GAIN;
+
     if (muted) {
-        bzero(destBuf, numSampleFrames * streamFormat->fNumChannels * sizeof(float));
+        bzero(destBuf, numSampleFrames * numChannels * sizeof(float));
         return kIOReturnSuccess;
     }
 
-    float* floatDestBuf;
-    SInt32* inputBuf32;
-    UInt32 firstSample = firstSampleFrame * streamFormat->fNumChannels;
-
-    floatDestBuf = (float*)destBuf;
-    inputBuf32 = &(((SInt32*)sampleBuf)[firstSample]);
-
     while (numSampleFrames-- > 0) {
-        float sample;
-        float level;
-        float targetGain;
-
-        if (streamFormat->fNumChannels == 2) {
-            float left = (float)inputBuf32[0] / INT32_MAX;
-            float right = (float)inputBuf32[1] / INT32_MAX;
-
-            sample = (left + right) * 0.5f;
-            inputBuf32 += 2;
-        } else {
-            sample = (float)*inputBuf32++ / INT32_MAX;
+        float fade = 1.0f;
+        if (startupFrame < STARTUP_SETTLE_FRAMES) {
+            fade = 0.0f;
+            startupFrame++;
+        } else if (startupFrame < STARTUP_SETTLE_FRAMES + STARTUP_FADE_FRAMES) {
+            fade = (float)(startupFrame - STARTUP_SETTLE_FRAMES) / (float)STARTUP_FADE_FRAMES;
+            startupFrame++;
         }
 
-        sample *= (float)volume / MAX_VOLUME;
+        for (UInt32 ch = 0; ch < numChannels; ch++) {
+            float raw = (float)(*inputBuf32++) / 2147483648.0f;
+            float filtered = raw;
 
-        level = sample >= 0.0f ? sample : -sample;
-        expanderEnvelope = expanderEnvelope * 0.990f + level * 0.010f;
-        if (expanderEnvelope >= INPUT_EXPANDER_THRESHOLD) {
-            targetGain = 1.0f;
-        } else {
-            targetGain = INPUT_EXPANDER_FLOOR
-                + (1.0f - INPUT_EXPANDER_FLOOR) * expanderEnvelope / INPUT_EXPANDER_THRESHOLD;
+            if (ch < NUM_CHANNELS) {
+                filtered = HPF_ALPHA * (hpfPrevOut[ch] + raw - hpfPrevIn[ch]);
+                hpfPrevIn[ch] = raw;
+                hpfPrevOut[ch] = filtered;
+            }
+
+            float out = filtered * gain * fade;
+            if (out > 1.0f)
+                out = 1.0f;
+            else if (out < -1.0f)
+                out = -1.0f;
+
+            *floatDestBuf++ = out;
         }
-
-        if (targetGain > expanderGain)
-            expanderGain += (targetGain - expanderGain) * INPUT_EXPANDER_ATTACK;
-        else
-            expanderGain += (targetGain - expanderGain) * INPUT_EXPANDER_RELEASE;
-
-        sample *= expanderGain;
-        sample *= INPUT_SOFTWARE_GAIN;
-
-        if (startupFadeFrame < STARTUP_FADE_FRAMES) {
-            sample *= (float)startupFadeFrame / STARTUP_FADE_FRAMES;
-            startupFadeFrame++;
-        }
-
-        if (sample > 1.0f)
-            sample = 1.0f;
-        else if (sample < -1.0f)
-            sample = -1.0f;
-
-        for (UInt32 channel = 0; channel < streamFormat->fNumChannels; channel++)
-            *floatDestBuf++ = sample;
     }
 
     return kIOReturnSuccess;
@@ -255,9 +235,11 @@ UInt32 AMDMicrophoneEngine::getCurrentSampleFrame()
 IOReturn AMDMicrophoneEngine::performAudioEngineStart()
 {
     takeTimeStamp(false);
-    startupFadeFrame = 0;
-    expanderEnvelope = 0.0f;
-    expanderGain = INPUT_EXPANDER_FLOOR;
+    startupFrame = 0;
+    for (UInt32 ch = 0; ch < NUM_CHANNELS; ch++) {
+        hpfPrevIn[ch] = 0.0f;
+        hpfPrevOut[ch] = 0.0f;
+    }
 
     audioDevice->clearDMABuffer();
     audioDevice->initRingBuffer(ACP_MEM_WINDOW_START, BUFFER_SIZE, PERIOD_SIZE);

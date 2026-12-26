@@ -69,3 +69,4 @@ If your laptop uses High Definition Audio, microphone should work since [AppleAL
 ## Revisions in This Fork
 - Added native CoreAudio input mute control (`IOAudioToggleControl::createMuteControl`) and `muteChangeHandler` in `AMDMicrophoneEngine` (outputs zeroed silence when muted). Fixes hardware mic-mute hotkey toggle (*"Microphone toggle failed"* in `ReYogaSMC` / ThinkPad `F4`).
 - Added standalone `build.py` (builds with Apple Command Line Tools + `MacKernelSDK`, no full Xcode required) and `Prebuilt/AMDMicrophone.kext`.
+- **v1.0.2 Audio Quality Fix:** Fixed DMA buffer-wrap `takeTimeStamp()` detection (`byteCount / BUFFER_SIZE`), removed destructive 2 ms noise expander and mono summing (restoring true dual-DMIC stereo without comb filtering), and added per-channel 80 Hz DC-blocking/rumble high-pass filter.

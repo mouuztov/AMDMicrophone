@@ -22,12 +22,12 @@
 #define PERIOD_FRAMES (PERIOD_SIZE / FRAME_SIZE)
 #define NUM_FRAMES   (BUFFER_SIZE / FRAME_SIZE)
 #define MAX_VOLUME   100
-#define INPUT_SOFTWARE_GAIN 3.0f
-#define INPUT_EXPANDER_THRESHOLD 0.018f
-#define INPUT_EXPANDER_FLOOR 0.18f
-#define INPUT_EXPANDER_ATTACK 0.05f
-#define INPUT_EXPANDER_RELEASE 0.001f
-#define STARTUP_FADE_FRAMES (SAMPLE_RATE / 2)
+#define INPUT_SOFTWARE_GAIN 2.5f
+// 1st-order DC-blocking / rumble high-pass filter (~80 Hz at 48 kHz)
+#define HPF_ALPHA    0.9896f
+// Brief settle + fade-in to silence initial PDM decimation filter transient without cutting speech
+#define STARTUP_SETTLE_FRAMES (SAMPLE_RATE / 25)   // 40 ms
+#define STARTUP_FADE_FRAMES   (SAMPLE_RATE / 10)   // 100 ms
 
 class AMDMicrophoneDevice;
 
@@ -37,9 +37,9 @@ class AMDMicrophoneEngine : public IOAudioEngine {
     AMDMicrophoneDevice* audioDevice;
     UInt32 volume = MAX_VOLUME;
     bool muted = false;
-    UInt32 startupFadeFrame = STARTUP_FADE_FRAMES;
-    float expanderEnvelope = 0.0f;
-    float expanderGain = 1.0f;
+    UInt32 startupFrame = STARTUP_SETTLE_FRAMES + STARTUP_FADE_FRAMES;
+    float hpfPrevIn[NUM_CHANNELS] = { 0.0f, 0.0f };
+    float hpfPrevOut[NUM_CHANNELS] = { 0.0f, 0.0f };
 
     bool createControls();
     IOAudioStream* createNewAudioStream(
